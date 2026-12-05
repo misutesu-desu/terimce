@@ -51,3 +51,7 @@ Bulduklarını PR'da ilgili satırın yanına yazıyor.
 `--lang de` gibi başka bir dil verilirse yalnızca dilden bağımsız denetimler çalışır.
 
 Kod MIT, sözlük CC BY 4.0 lisanslı.
+
+## Destek
+
+terimce ücretsiz. Çeviri işinde hata yakalamana yardım ettiyse [GitHub Sponsors](https://github.com/sponsors/misutesu-desu) üzerinden destek olabilirsin. Kaçırdığı ya da boşuna yakaladığı bir hata gördüysen [Issues](../../issues)'a yaz.
