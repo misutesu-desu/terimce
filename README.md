@@ -26,6 +26,12 @@ terimce lint tr.po
 
 Python 3.10 ve üstünde çalışıyor. Bir denetimi istemiyorsan çıktıdaki kodunu `--ignore` ile ver, örneğin `--ignore noktalama-son`. Diğer seçenekler için `terimce lint --help`.
 
+### Bayt bütçesi
+
+Metnin oyunda kapladığı alan sabitse `terimce lint tr.po --byte-budget` ile her çeviriyi kendi kaynağıyla karşılaştır. Örneğin `Age` ve `Yaş` üçer karakter, ama UTF-8'de ilki 3, ikincisi 4 bayt. Bu satırda `bayt-butcesi` uyarısı alırsın.
+
+Oyun Windows Türkçe kod sayfasını kullanıyorsa `terimce lint tr.po --byte-budget --encoding cp1254` çalıştır. Bu kez ikisi de 3 bayt. Seçilen kodlama yalnızca ölçümde kullanılır, dosya yine UTF-8 olarak okunur. Kodlanamayan bir satırda `kodlama` uyarısı verilir ve sonraki satıra geçilir. Karakter sayısına bakan `--max-ratio` bağımsız çalışır.
+
 ## Sözlük
 
 Terim denetimi [sozluk/tr](sozluk/tr) altındaki dosyalara bakıyor. Her terim ayrı bir dosya, `avoid` altına yazılan karşılık çeviride geçerse hata veriyor. Şimdilik 107 terim var, çoğu menü, ayar ve savaş terimi.

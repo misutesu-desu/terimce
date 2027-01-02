@@ -85,6 +85,19 @@ def check_length(e: Entry, max_ratio: float) -> Iterable[Finding]:
                       f"çeviri kaynağın {len(e.target) / len(e.source):.1f} katı uzun", e)
 
 
+def check_byte_budget(e: Entry, encoding: str) -> Iterable[Finding]:
+    try:
+        source = len(e.source.encode(encoding))
+        target = len(e.target.encode(encoding))
+    except UnicodeError:
+        yield Finding("kodlama", UYARI,
+                      f"kaynak ya da çeviri {encoding} ile kodlanamıyor", e)
+        return
+    if target > source:
+        yield Finding("bayt-butcesi", UYARI,
+                      f"{encoding}: çeviri {target} bayt, kaynak {source} bayt", e)
+
+
 def check_glossary(e: Entry, glossary: Glossary) -> Iterable[Finding]:
     target = glossary.lower(e.target)
     for term in glossary.matches(e.source):
@@ -101,7 +114,8 @@ def check_glossary(e: Entry, glossary: Glossary) -> Iterable[Finding]:
 
 
 def run(entries: Iterable[Entry], lang_checks, glossary: Optional[Glossary] = None,
-        max_ratio: Optional[float] = None, ignore: Iterable[str] = ()) -> List[Finding]:
+        max_ratio: Optional[float] = None, ignore: Iterable[str] = (),
+        byte_encoding: Optional[str] = None) -> List[Finding]:
     ignored = set(ignore)
     findings: List[Finding] = []
     for e in entries:
@@ -111,6 +125,8 @@ def run(entries: Iterable[Entry], lang_checks, glossary: Optional[Glossary] = No
             findings.extend(check(e))
         if max_ratio:
             findings.extend(check_length(e, max_ratio))
+        if byte_encoding is not None:
+            findings.extend(check_byte_budget(e, byte_encoding))
         if glossary is not None:
             findings.extend(check_glossary(e, glossary))
     return [f for f in findings if f.code not in ignored]
