@@ -75,3 +75,41 @@ def test_cli_search(capsys):
 
 def test_data_dir_points_at_repo_or_package():
     assert (data_dir() / "tr" / "cooldown.yml").is_file()
+
+
+def test_byte_budget_uses_encoded_lengths_without_changing_file_decoding(tmp_path, capsys):
+    p = tmp_path / "tr.csv"
+    p.write_text("source,target\nAge,Yaş\nGo,At\nMore,Az\n", encoding="utf-8")
+    args = ["lint", str(p), "--no-glossary", "--output", "json"]
+    assert main(args) == 0
+    assert json.loads(capsys.readouterr().out) == []
+    args.append("--byte-budget")
+    assert main(args) == 0
+    finding, = json.loads(capsys.readouterr().out)
+    assert (finding["line"], finding["code"], finding["level"]) == (2, "bayt-butcesi", "uyari")
+    assert "4 bayt" in finding["message"] and "3 bayt" in finding["message"]
+    assert main(args + ["--strict"]) == 1
+    assert main(args + ["--strict", "--ignore", "bayt-butcesi"]) == 0
+    assert main(args + ["--strict", "--encoding", "cp1254"]) == 0
+
+
+def test_byte_budget_reports_unencodable_text_and_keeps_checking(tmp_path, capsys):
+    p = tmp_path / "tr.csv"
+    p.write_text("source,target\nA,🦊\n🐈,Kedi\nGo,Git\n", encoding="utf-8")
+    assert main(["lint", str(p), "--no-glossary", "--byte-budget",
+                 "--encoding", "cp1254", "--output", "json"]) == 0
+    assert [(f["line"], f["code"]) for f in json.loads(capsys.readouterr().out)] == [
+        (2, "kodlama"), (3, "kodlama"), (4, "bayt-butcesi"),
+    ]
+
+
+@pytest.mark.parametrize("options", [
+    ["--encoding", "cp1254"],
+    ["--byte-budget", "--encoding", "unknown-encoding"],
+    ["--byte-budget", "--encoding", "rot13"],
+])
+def test_invalid_budget_options_fail_before_reading_files(options, capsys):
+    with pytest.raises(SystemExit) as exc:
+        main(["lint", "missing.csv", *options])
+    assert exc.value.code == 2
+    assert "--encoding" in capsys.readouterr().err

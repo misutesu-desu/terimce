@@ -16,12 +16,21 @@ def _github_annotation(f: Finding) -> str:
     return f"::{kind} file={f.entry.file}{line}::{msg}"
 
 
+def _text_encoding(name: str) -> str:
+    try:
+        "".encode(name)
+    except (LookupError, ValueError):
+        raise argparse.ArgumentTypeError(f"geçersiz metin kodlaması: {name}") from None
+    return name
+
+
 def cmd_lint(args) -> int:
     lang = diller.get(args.lang)
     glossary = None
     if not args.no_glossary:
         glossary = Glossary.load(args.lang, lang.lower,
                                  Path(args.glossary) if args.glossary else None)
+    byte_encoding = (args.encoding or "utf-8") if args.byte_budget else None
     findings: List[Finding] = []
     total = 0
     for name in args.files:
@@ -29,7 +38,8 @@ def cmd_lint(args) -> int:
                                Path(args.source) if args.source else None,
                                args.source_col, args.target_col)
         total += len(entries)
-        findings += checks.run(entries, lang.CHECKS, glossary, args.max_ratio, args.ignore)
+        findings += checks.run(entries, lang.CHECKS, glossary, args.max_ratio, args.ignore,
+                               byte_encoding=byte_encoding)
 
     errors = sum(f.level == HATA for f in findings)
     warnings = len(findings) - errors
@@ -99,6 +109,10 @@ def build_parser() -> argparse.ArgumentParser:
     lint.add_argument("--glossary", help="kendi sözlük klasörün")
     lint.add_argument("--no-glossary", action="store_true", help="sözlük denetimini kapat")
     lint.add_argument("--max-ratio", type=float, help="çeviri kaynağın bu katından uzunsa uyar")
+    lint.add_argument("--byte-budget", action="store_true",
+                      help="çeviri kaynaktan daha fazla bayt tutuyorsa uyar")
+    lint.add_argument("--encoding", type=_text_encoding,
+                      help="--byte-budget için metin kodlaması (varsayılan: utf-8)")
     lint.add_argument("--ignore", action="append", default=[], metavar="KOD",
                       help="bu kodu raporlama, birden çok kez verilebilir")
     lint.add_argument("--strict", action="store_true", help="uyarıda da hata koduyla çık")
@@ -119,7 +133,10 @@ def main(argv: Optional[List[str]] = None) -> int:
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8")
         sys.stderr.reconfigure(encoding="utf-8")
-    args = build_parser().parse_args(argv)
+    parser = build_parser()
+    args = parser.parse_args(argv)
+    if args.func is cmd_lint and args.encoding is not None and not args.byte_budget:
+        parser.error("--encoding yalnızca --byte-budget ile kullanılabilir")
     try:
         return args.func(args)
     except (formats.FormatError, GlossaryError, OSError) as e:
